@@ -3,6 +3,7 @@ import { MIN_FUEL, cover } from "@/lib/cover";
 import { times, usd, utc } from "@/lib/fmt";
 import Explorer from "./Explorer";
 import HistoryChart from "./HistoryChart";
+import Share from "./Share";
 
 export const revalidate = 900;
 
@@ -22,21 +23,20 @@ function Setup() {
 }
 
 function insights(rep: Report) {
-  const at = (r: Report["rows"][number]) => cover(r.liq[10], 10, r.vol24, r.dex?.tvl ?? null);
-  const all = rep.rows.map((r) => ({ r, c: at(r) })).filter((o) => o.c.usd >= MIN_FUEL);
-  const byPool = all.filter((o) => o.c.dexRatio != null).sort((a, b) => b.c.dexRatio! - a.c.dexRatio!);
+  const all = rep.rows.map((r) => ({ r, c: cover(r.liq[10], 10, r.vol24, r.dex) })).filter((o) => o.c.usd >= MIN_FUEL);
   const byVol = [...all].sort((a, b) => (b.c.volRatio ?? 0) - (a.c.volRatio ?? 0));
+  const byFlow = all.filter((o) => o.c.flowRatio != null).sort((a, b) => b.c.flowRatio! - a.c.flowRatio!);
   const total = rep.rows.reduce((s, r) => s + r.liq[10].dn.usd + r.liq[10].up.usd, 0);
   const major = rep.rows.filter((r) => ["SOL", "BTC", "ETH"].includes(r.symbol)).reduce((s, r) => s + r.liq[10].dn.usd + r.liq[10].up.usd, 0);
   const worst = [...rep.rows].filter((r) => r.hist).sort((a, b) => a.hist!.drop - b.hist!.drop)[0];
-  return { all, byPool, byVol, share: total ? major / total : 0, worst, total };
+  return { all, byVol, byFlow, share: total ? major / total : 0, worst };
 }
 
 export default async function Page() {
   if (!hasKey()) return <Setup />;
   const rep = await build();
-  const { all, byPool, byVol, share, worst } = insights(rep);
-  const top = byPool[0];
+  const { all, byVol, byFlow, share, worst } = insights(rep);
+  const sol = byFlow[0];
   const topVol = byVol[0];
   const quiet = rep.rows.length - all.length;
 
@@ -45,35 +45,41 @@ export default async function Page() {
       <header className="bar">
         <div className="wrap bar-in">
           <span className="brand"><i /> Liquidation Cover</span>
-          <Cg />
+          <span className="bar-r"><Share /><Cg /></span>
         </div>
       </header>
       <main className="wrap">
         <section className="hero">
-          <p className="eyebrow">Solana perps {"×"} spot depth</p>
-          {top ? (
-            <h1 className="serif">
-              A 10% {top.c.side === "down" ? "drop" : "rise"} in {top.r.symbol} force-closes <em>{usd(top.c.usd)}</em> of leverage on Solana perps.
-              The Solana pools that trade it can take <em>{usd(top.c.cap)}</em>.
-            </h1>
-          ) : (
-            <h1 className="serif">No market has meaningful leverage inside a 10% move right now.</h1>
-          )}
+          <p className="eyebrow">Solana perps {"×"} spot depth {"·"} positions as of {utc(rep.snapshotAt)}</p>
+          <h1 className="serif">
+            Leverage on Solana perps is small next to spot. <em>Only Solana&apos;s own liquidity would feel it.</em>
+          </h1>
           <p className="lede">
-            {top && <>That is {times(top.c.dexRatio)} the pool capacity. </>}
-            {topVol && <>Against all spot volume on every venue it is {times(topVol.c.volRatio)} at most ({topVol.r.symbol}), so the wider market has room. </>}
-            Liquidation Cover puts every Solana perp market&apos;s liquidation wall next to CoinGecko&apos;s view of the spot market underneath it, and ranks where a move could feed on itself.
+            {sol ? (
+              <>
+                A 10% {sol.c.side === "down" ? "fall" : "rise"} in {sol.r.symbol} would liquidate about <b>{usd(sol.c.usd)}</b> of {sol.c.side === "down" ? "longs" : "shorts"} on Solana perps.
+                That is <b>{times(sol.c.volRatio)}</b> of the {usd(sol.r.vol24)} {sol.r.symbol} trades on spot in a day, so the wider market has plenty of room.
+                On Solana alone it is bigger: <b>{times(sol.c.flowRatio)}</b> of the {usd(sol.r.dex?.vol24)} its Solana pools trade in a day
+                {sol.r.dex && sol.r.dex.clmmShare >= 0.5 ? " (those pools are mostly concentrated liquidity, so their real depth is higher than a plain TVL estimate)" : ""}.
+              </>
+            ) : (
+              <>No market has meaningful leverage inside a 10% move at this snapshot.</>
+            )}
+          </p>
+          <p className="lede">
+            Jupiter Perps liquidations settle against the JLP pool, not against those Solana pools, so the Solana comparison is a stress gauge, not a mechanism.
+            Headline numbers move with every snapshot and rest on a few large positions.
           </p>
           <div className="stats">
             <div className="stat">
-              <span className="k">Liquidations vs Solana pools, {"±"}10%</span>
-              <b>{byPool.slice(0, 3).map((o) => `${o.r.symbol} ${times(o.c.dexRatio)}`).join("  ·  ") || "n/a"}</b>
-              <span className="d">1x means the first wave alone equals the depth.</span>
-            </div>
-            <div className="stat">
-              <span className="k">Worst share of a day&apos;s spot volume</span>
+              <span className="k">Worst share of a day&apos;s spot volume, {"±"}10%</span>
               <b>{topVol ? times(topVol.c.volRatio) : "n/a"}</b>
               <span className="d">{topVol ? `${topVol.r.symbol}, all venues counted.` : ""}</span>
+            </div>
+            <div className="stat">
+              <span className="k">Share of Solana pool daily volume</span>
+              <b>{byFlow.slice(0, 3).map((o) => `${o.r.symbol} ${times(o.c.flowRatio)}`).join("  ·  ") || "n/a"}</b>
+              <span className="d">Solana lens, {"±"}10%. Not ranked against the all-venue view.</span>
             </div>
             <div className="stat">
               <span className="k">Where the leverage sits</span>
@@ -92,7 +98,7 @@ export default async function Page() {
             <li><b>Thin spot, bigger slip.</b> Perp prices are held to spot by traders hedging between them. If the spot side is shallow, that forced flow pushes the price further than the move that started it.</li>
             <li><b>Next band triggers.</b> The lower price crosses the next group of liquidation prices, which adds more forced selling. It repeats until the positions run out or depth appears.</li>
           </ol>
-          <p className="dim">Below about 5% of spot cover the loop dies in one step. At 100% the first wave alone uses all of it. The score is a stress gauge, not a forecast.</p>
+          <p className="dim">The share of a day&apos;s volume is how big step 1 is against everything the market trades. Below about 5% the loop dies in one step. A day of volume is spread over 24 hours while liquidations land in minutes, so the gauge is a rough one, not a forecast.</p>
         </section>
 
         <section className="card" id="history">
@@ -118,19 +124,21 @@ export default async function Page() {
             <dd>
               From the <a href={SNAPSHOT_URL} target="_blank" rel="noreferrer">Liquidation Wall snapshot</a> taken {utc(rep.snapshotAt)}:
               {" "}{rep.jupPositions.toLocaleString("en-US")} Jupiter Perps positions read from Solana accounts (all, over $100) and the {rep.pacAccounts} Pacifica accounts with the most open interest.
-              Each position has a liquidation price. Liquidated notional = size {"×"} liquidation price, for longs at or above the lower price and shorts at or below the higher price. Positions with no liquidation price are ignored.
+              Each position has a liquidation price. Liquidated notional = size {"×"} liquidation price, for longs at or above the lower price and shorts at or below the higher price. Positions with no liquidation price are ignored. The snapshot refreshes about every 10 minutes and a few large positions drive the totals, so figures shift between visits.
             </dd>
             <dt>Mark price</dt>
             <dd>Pacifica <code>/info/prices</code>. A market is kept only if the CoinGecko spot price is within 12% of it (the &quot;k&quot; contracts are scaled by 1000), so a wrong coin mapping drops out instead of showing wrong numbers.</dd>
-            <dt>Spot cover</dt>
+            <dt>Primary measure</dt>
             <dd>
-              <b>Volume</b>: CoinGecko <code>/coins/markets</code> 24h total volume, all venues.{" "}
-              <b>Solana pools</b>: CoinGecko onchain <code>/onchain/networks/solana/tokens/&#123;mint&#125;/pools</code>, top pools paired with SOL, USDC, USDT, cbBTC, wETH or wBTC; TVL summed.
-              Capacity for a move of m is the constant-product amount that moves the pool price by m: selling takes TVL/2 {"×"} (1/{"√"}(1&minus;m) &minus; 1), buying takes TVL/2 {"×"} ({"√"}(1+m) &minus; 1).
-              Concentrated pools hold more near the price, so capacity is cautious. SOL, BTC and ETH use wSOL, cbBTC and Wormhole wETH, the Solana-side forms.
+              Liquidations on the worse side {"÷"} CoinGecko <code>/coins/markets</code> 24h total volume, all venues. This is the only measure available for every market, so it is the one used for ranking and the labels (under 5% Covered, 5% Watch, 25% Strained, 100% Over a day; the cut-offs are a labelling choice).
             </dd>
-            <dt>Score and labels</dt>
-            <dd>Score = liquidations on the worse side {"÷"} spot cover on that side. Pool capacity is used when the token has Solana pools, otherwise 24h volume (looser, so the two are not directly comparable). Labels: under 5% Covered, 5% Watch, 25% Strained, 100% Exceeds depth. These cut-offs are a labelling choice.</dd>
+            <dt>Solana lens</dt>
+            <dd>
+              For tokens that trade on Solana: CoinGecko onchain <code>/onchain/networks/solana/tokens/&#123;mint&#125;/pools</code>, top pools paired with SOL, USDC, USDT, cbBTC, wETH or wBTC. We show what those pools traded in 24h and divide the liquidations by it.
+              We also show a constant-product floor: the USD a pool of that TVL can take before price moves m is TVL/2 {"×"} (1/{"√"}(1&minus;m) &minus; 1) selling, TVL/2 {"×"} ({"√"}(1+m) &minus; 1) buying.
+              It is a floor, not an estimate of real depth: pools on Orca, Meteora, Raydium CLMM and PancakeSwap v3 are concentrated liquidity and hold much more near the price. They are tagged CLMM in the table.
+              Neither number is ranked, because Jupiter Perps liquidations do not trade in those pools and the pools are only one slice of the market. SOL, BTC and ETH use wSOL, cbBTC and Wormhole wETH, the Solana-side forms.
+            </dd>
             <dt>History</dt>
             <dd>CoinGecko <code>/coins/&#123;id&#125;/ohlc</code> hourly, 90 days. Worst fall = lowest low divided by the highest high inside any rolling 24 candles.</dd>
             <dt>Limits</dt>

@@ -53,19 +53,20 @@ export function tier(liqUsd: number, score: number | null): Tier {
 
 export type Step = 5 | 10 | 20;
 export type Liq = { dn: { usd: number }; up: { usd: number } };
+export type Dex = { tvl: number; vol24: number };
 /**
- * Cascade score for one market and one move size. Forced flow on the worse side is divided by the spot cover on that side:
- * the Solana pools' capacity for that move when the token has Solana pools (strict), else CoinGecko 24h spot volume (loose).
+ * Liquidation cover for one market and one move size, worse side only.
+ * Primary (ranked, defensible for every market): liquidations / CoinGecko 24h spot volume, all venues.
+ * Solana lens (only for tokens with Solana pools, NOT ranked): liquidations / what those pools traded in 24h (flow),
+ * and liquidations / constant-product capacity (a floor: concentrated-liquidity pools are deeper than this).
  */
-export function cover(liq: Liq, step: Step, vol24: number | null, dexTvl: number | null) {
+export function cover(liq: Liq, step: Step, vol24: number | null, dex: Dex | null) {
   const side = liq.dn.usd >= liq.up.usd ? "down" : "up";
   const usd = side === "down" ? liq.dn.usd : liq.up.usd;
   const volRatio = ratio(usd, vol24);
-  const cap = dexTvl ? poolCapacity(dexTvl, side === "down" ? -step : step) : null;
-  const dexRatio = ratio(usd, cap);
-  const basis = dexRatio != null ? "pool" : volRatio != null ? "volume" : null;
-  const score = dexRatio ?? volRatio;
-  return { side, usd, volRatio, cap, dexRatio, basis, score, tier: tier(usd, score) } as const;
+  const flowRatio = dex ? ratio(usd, dex.vol24) : null;
+  const floor = dex ? poolCapacity(dex.tvl, side === "down" ? -step : step) : null;
+  return { side, usd, volRatio, flowRatio, floor, floorRatio: ratio(usd, floor), tier: tier(usd, volRatio) } as const;
 }
 
 export type Candle = [t: number, o: number, h: number, l: number, c: number];

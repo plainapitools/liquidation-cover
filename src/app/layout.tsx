@@ -7,6 +7,7 @@ const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", variable: "-
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--mono", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://liquidation-cover.vercel.app"),
   title: "Liquidation Cover: can spot absorb Solana perp liquidations?",
   description: "For every Solana perp market: how much leverage is force-closed in a 5%, 10% or 20% move, against what CoinGecko says spot and Solana pools can absorb.",
 };

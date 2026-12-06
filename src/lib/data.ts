@@ -37,7 +37,7 @@ export type Row = {
   mcap: number | null; mcapRank: number | null; vol24: number | null;
   oiUsd: number; snapPacUsd: number; // Pacifica open interest (USD) and the part of it present in the snapshot
   liq: { 5: Liq; 10: Liq; 20: Liq };
-  dex: { tvl: number; vol24: number; pools: number } | null;
+  dex: { tvl: number; vol24: number; pools: number; clmmShare: number } | null;
   hist: { drop: number; rise: number; hours: number } | null;
   links: { coin: string; pools: string | null };
 };
@@ -46,7 +46,10 @@ export type Report = {
   corr: { rho: number | null; n: number }; // log(24h spot volume) vs worst 24h fall in 90d
 };
 
-const filterPools = (pools: any[], mint: string) =>
+/** Pools on these DEXes are mostly concentrated-liquidity (Orca Whirlpools, Meteora DLMM, Raydium CLMM, PancakeSwap v3): deeper near price than their TVL suggests. */
+const CONCENTRATED = /^(orca|meteora|raydium-clmm|pancakeswap-v3)/;
+
+const filterPools =(pools: any[], mint: string) =>
   pools.filter((p) => {
     const ids = [p.relationships?.base_token?.data?.id, p.relationships?.quote_token?.data?.id].map((s: string) => String(s ?? "").replace("solana_", ""));
     const other = ids.find((a) => a !== mint);
@@ -78,7 +81,12 @@ export async function build(): Promise<Report> {
       poolsUrl = `https://www.geckoterminal.com/solana/tokens/${spec.mint}`;
       const d = await cg(`/onchain/networks/solana/tokens/${spec.mint}/pools?page=1`).catch(() => null);
       const ps = d ? filterPools(d.data ?? [], spec.mint) : [];
-      if (ps.length) dex = { tvl: ps.reduce((s, p) => s + Number(p.attributes.reserve_in_usd || 0), 0), vol24: ps.reduce((s, p) => s + Number(p.attributes.volume_usd?.h24 || 0), 0), pools: ps.length };
+      if (ps.length) {
+        const res = (p: any) => Number(p.attributes.reserve_in_usd || 0);
+        const tvl = ps.reduce((s, p) => s + res(p), 0);
+        const clmm = ps.filter((p) => CONCENTRATED.test(String(p.relationships?.dex?.data?.id ?? ""))).reduce((s, p) => s + res(p), 0);
+        dex = { tvl, vol24: ps.reduce((s, p) => s + Number(p.attributes.volume_usd?.h24 || 0), 0), pools: ps.length, clmmShare: tvl ? clmm / tvl : 0 };
+      }
     }
     const candles: Candle[] | null = await cg(`/coins/${spec.id}/ohlc?vs_currency=usd&days=90&interval=hourly`).catch(() => null);
     const sw = candles && candles.length > 48 ? swing(candles, 24) : null;

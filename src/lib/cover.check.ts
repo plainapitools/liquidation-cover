@@ -35,19 +35,20 @@ assert.equal(tier(5000, 0.9), "none"); assert.equal(tier(50000, null), "none");
 assert.equal(tier(50000, 1), "extreme"); assert.equal(tier(50000, 0.3), "high");
 assert.equal(tier(50000, 0.06), "elevated"); assert.equal(tier(50000, 0.001), "low");
 
-// cover: picks the worse side, prefers pool capacity over volume, never invents a score
+// cover: worse side, primary = all-venue volume, Solana lens separate, nothing invented
 {
   const liq = { dn: { usd: 400_000 }, up: { usd: 100_000 } };
-  const c = cover(liq, 10, 40_000_000, 20_000_000);
-  assert.equal(c.side, "down"); close(c.volRatio!, 0.01);
-  close(c.cap!, poolCapacity(20_000_000, -10)); close(c.dexRatio!, 400_000 / c.cap!);
-  assert.equal(c.basis, "pool"); close(c.score!, c.dexRatio!);
+  const c = cover(liq, 10, 40_000_000, { tvl: 20_000_000, vol24: 8_000_000 });
+  assert.equal(c.side, "down"); close(c.volRatio!, 0.01); close(c.flowRatio!, 0.05);
+  close(c.floor!, poolCapacity(20_000_000, -10)); close(c.floorRatio!, 400_000 / c.floor!);
+  assert.equal(c.tier, "low"); // tier follows the volume ratio only (1%)
   const v = cover(liq, 10, 40_000_000, null);
-  assert.equal(v.basis, "volume"); close(v.score!, 0.01); assert.equal(v.tier, "low");
+  assert.equal(v.flowRatio, null); assert.equal(v.floor, null); assert.equal(v.floorRatio, null); close(v.volRatio!, 0.01);
   const n = cover(liq, 10, null, null);
-  assert.equal(n.score, null); assert.equal(n.basis, null); assert.equal(n.tier, "none");
-  assert.equal(cover({ dn: { usd: 0 }, up: { usd: 0 } }, 5, 1e6, 1e6).tier, "none");
+  assert.equal(n.volRatio, null); assert.equal(n.tier, "none");
+  assert.equal(cover({ dn: { usd: 0 }, up: { usd: 0 } }, 5, 1e6, { tvl: 1e6, vol24: 1e6 }).tier, "none");
   assert.equal(cover({ dn: { usd: 100 }, up: { usd: 5e6 } }, 5, 1e6, null).side, "up");
+  assert.equal(cover(liq, 10, 1_000_000, { tvl: 1e6, vol24: 0 }).flowRatio, null); // zero pool volume is unknown, not infinite
 }
 
 // swing: hourly candles [t,o,h,l,c]; peak 120 at i=1, trough 90 at i=3 within 24h => -25%; rise from 90 to 120? no, peak came first
