@@ -63,7 +63,7 @@ export default async function Page() {
             {sol ? (
               <>
                 This is the largest pile of forced selling or buying on Solana perps (Jupiter and Pacifica) inside a 10% move, against the {usd(sol.r.vol24)} {sol.r.symbol} trades on spot in a day, so the wider market has plenty of room.
-                {sol.c.flowRatio != null && <>On Solana alone it is bigger: <b>{times(sol.c.flowRatio)}</b> of the {usd(sol.r.dex?.vol24)} its Solana pools trade in a day</>}
+                {sol.c.flowRatio != null && <> On Solana alone it is bigger: <b>{times(sol.c.flowRatio)}</b> of the {usd(sol.r.dex?.vol24)} its Solana pools trade in a day</>}
                 {sol.c.flowRatio != null && sol.r.dex && sol.r.dex.clmmShare >= 0.5 ? " (those pools are mostly concentrated liquidity, so their real depth is higher than a plain TVL estimate)" : ""}{sol.c.flowRatio != null ? "." : ""}
               </>
             ) : (
