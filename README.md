@@ -12,7 +12,7 @@ Data by [CoinGecko](https://www.coingecko.com/en/api). Shown on every view.
 
 ## Demo video
 
-Link TBD (to be added before submission).
+https://youtu.be/M7tPYKFxoaU
 
 Live app: https://liquidation-cover.vercel.app
 
