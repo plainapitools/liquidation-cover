@@ -1,6 +1,6 @@
 import { build, hasKey } from "@/lib/data";
 
-export const revalidate = 900;
+export const dynamic = "force-dynamic";
 
 const sources = {
   positions: "Liquidation Wall snapshot (Pacifica + Jupiter Perps on Solana)",

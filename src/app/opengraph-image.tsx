@@ -6,7 +6,7 @@ import { times, usd } from "@/lib/fmt";
 export const alt = "Liquidation Cover";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const revalidate = 900;
+export const dynamic = "force-dynamic";
 
 export default async function Image() {
   let line = "How much Solana perp leverage is force-closed in a move, next to what spot can absorb.";

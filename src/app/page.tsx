@@ -5,7 +5,7 @@ import Explorer from "./Explorer";
 import HistoryChart from "./HistoryChart";
 import Share from "./Share";
 
-export const revalidate = 900;
+export const dynamic = "force-dynamic";
 
 const CG_URL = "https://www.coingecko.com/en/api";
 const Cg = () => <a href={CG_URL} target="_blank" rel="noreferrer" className="cg">Data by CoinGecko</a>;
@@ -36,7 +36,8 @@ export default async function Page() {
   if (!hasKey()) return <Setup />;
   const rep = await build();
   const { all, byVol, byFlow, share, worst } = insights(rep);
-  const sol = byFlow[0];
+  // Hero rule: the market with the most $ liquidated inside a 10% move (worse side); ties go to the alphabetically first symbol.
+  const sol = [...all].sort((a, b) => b.c.usd - a.c.usd || a.r.symbol.localeCompare(b.r.symbol))[0];
   const topVol = byVol[0];
   const quiet = rep.rows.length - all.length;
 
@@ -50,17 +51,20 @@ export default async function Page() {
       </header>
       <main className="wrap">
         <section className="hero">
-          <p className="eyebrow">Solana perps {"×"} spot depth {"·"} positions as of {utc(rep.snapshotAt)}</p>
+          <p className="eyebrow">Solana perps {"×"} spot depth {"·"} positions as of {utc(rep.snapshotAt)} {"·"} CoinGecko fetched {utc(rep.fetchedAt)}</p>
           <h1 className="serif">
-            Leverage on Solana perps is small next to spot. <em>Only Solana&apos;s own liquidity would feel it.</em>
+            {sol ? (
+              <>A 10% {sol.c.side === "down" ? "fall" : "rise"} in {sol.r.symbol} would force-close {usd(sol.c.usd)} of {sol.c.side === "down" ? "longs" : "shorts"}. <em>That is {times(sol.c.volRatio)} of a day&apos;s spot volume.</em></>
+            ) : (
+              <>Leverage on Solana perps is small next to spot. <em>No market has real fuel at this snapshot.</em></>
+            )}
           </h1>
           <p className="lede">
             {sol ? (
               <>
-                A 10% {sol.c.side === "down" ? "fall" : "rise"} in {sol.r.symbol} would liquidate about <b>{usd(sol.c.usd)}</b> of {sol.c.side === "down" ? "longs" : "shorts"} on Solana perps.
-                That is <b>{times(sol.c.volRatio)}</b> of the {usd(sol.r.vol24)} {sol.r.symbol} trades on spot in a day, so the wider market has plenty of room.
-                On Solana alone it is bigger: <b>{times(sol.c.flowRatio)}</b> of the {usd(sol.r.dex?.vol24)} its Solana pools trade in a day
-                {sol.r.dex && sol.r.dex.clmmShare >= 0.5 ? " (those pools are mostly concentrated liquidity, so their real depth is higher than a plain TVL estimate)" : ""}.
+                This is the largest pile of forced selling or buying on Solana perps (Jupiter and Pacifica) inside a 10% move, against the {usd(sol.r.vol24)} {sol.r.symbol} trades on spot in a day, so the wider market has plenty of room.
+                {sol.c.flowRatio != null && <>On Solana alone it is bigger: <b>{times(sol.c.flowRatio)}</b> of the {usd(sol.r.dex?.vol24)} its Solana pools trade in a day</>}
+                {sol.c.flowRatio != null && sol.r.dex && sol.r.dex.clmmShare >= 0.5 ? " (those pools are mostly concentrated liquidity, so their real depth is higher than a plain TVL estimate)" : ""}{sol.c.flowRatio != null ? "." : ""}
               </>
             ) : (
               <>No market has meaningful leverage inside a 10% move at this snapshot.</>
@@ -147,7 +151,7 @@ export default async function Page() {
               Spot is where the flow is hedged and priced, so it is the right yardstick, but it is a yardstick, not a simulation. Stocks, commodities and FX perps have no CoinGecko spot market and are left out.
             </dd>
             <dt>Refresh</dt>
-            <dd>CoinGecko fetched {utc(rep.fetchedAt)}, cached up to 15 minutes. Raw numbers: <a href="/api/cover">/api/cover</a>.</dd>
+            <dd>CoinGecko fetched {utc(rep.fetchedAt)}, never older than 5 minutes when you open the page. Raw numbers: <a href="/api/cover">/api/cover</a>.</dd>
           </dl>
         </section>
       </main>

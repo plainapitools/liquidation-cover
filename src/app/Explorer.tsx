@@ -110,19 +110,19 @@ export default function Explorer({ rows }: { rows: Row[] }) {
                 const l = r.liq[step];
                 return (
                   <tr key={r.symbol}>
-                    <td><b>{r.symbol}</b></td>
-                    <td className={l.dn.usd >= MIN_FUEL ? "hot" : "faint"}>{l.dn.usd >= 1 ? usd(l.dn.usd) : "–"}</td>
-                    <td className={l.up.usd >= MIN_FUEL ? "hot" : "faint"}>{l.up.usd >= 1 ? usd(l.up.usd) : "–"}</td>
-                    <td className="m">{usd(r.vol24)}</td>
-                    <td>{c.tier === "none" ? <span className="faint">{"–"}</span> : <span className={`pill t-${c.tier}`}>{times(c.volRatio)} {"·"} {TIER[c.tier]}</span>}</td>
-                    <td className="m">{r.dex ? usd(r.dex.vol24) : <span className="faint">no pool</span>}</td>
-                    <td className="m" title={r.dex ? `${Math.round(r.dex.clmmShare * 100)}% of this TVL sits on Orca, Meteora, Raydium CLMM or PancakeSwap v3 (likely concentrated liquidity)` : undefined}>
+                    <td data-l="Market"><b>{r.symbol}</b></td>
+                    <td data-l="Longs" className={l.dn.usd >= MIN_FUEL ? "hot" : "faint"}>{l.dn.usd >= 1 ? usd(l.dn.usd) : "–"}</td>
+                    <td data-l="Shorts" className={l.up.usd >= MIN_FUEL ? "hot" : "faint"}>{l.up.usd >= 1 ? usd(l.up.usd) : "–"}</td>
+                    <td data-l="24h spot vol" className="m">{usd(r.vol24)}</td>
+                    <td data-l="% of volume">{c.tier === "none" ? <span className="faint">{"–"}</span> : <span className={`pill t-${c.tier}`}>{times(c.volRatio)} {"·"} {TIER[c.tier]}</span>}</td>
+                    <td data-l="Solana pools 24h vol" className="m">{r.dex ? usd(r.dex.vol24) : <span className="faint">no pool</span>}</td>
+                    <td data-l="Pool TVL" className="m" title={r.dex ? `${Math.round(r.dex.clmmShare * 100)}% of this TVL sits on Orca, Meteora, Raydium CLMM or PancakeSwap v3 (likely concentrated liquidity)` : undefined}>
                       {r.dex ? <>{usd(r.dex.tvl)}{r.dex.clmmShare >= 0.5 && <span className="clmm">CLMM</span>}</> : <span className="faint">{"–"}</span>}
                     </td>
-                    <td className="m">{c.floor != null ? usd(c.floor) : <span className="faint">{"–"}</span>}</td>
-                    <td className="m">{usd(r.mcap)}</td>
-                    <td className="m faint">{r.oiUsd > 0 ? `${Math.min(999, Math.round((r.snapPacUsd / r.oiUsd) * 100))}%` : "–"}</td>
-                    <td className="links m">
+                    <td data-l="CPMM floor" className="m">{c.floor != null ? usd(c.floor) : <span className="faint">{"–"}</span>}</td>
+                    <td data-l="Market cap" className="m">{usd(r.mcap)}</td>
+                    <td data-l="Snapshot cover" className="m faint">{r.oiUsd > 0 ? `${Math.min(999, Math.round((r.snapPacUsd / r.oiUsd) * 100))}%` : "–"}</td>
+                    <td data-l="Src" className="links m">
                       <a href={r.links.coin} target="_blank" rel="noreferrer">CG</a>
                       {r.links.pools && <a href={r.links.pools} target="_blank" rel="noreferrer">pools</a>}
                     </td>

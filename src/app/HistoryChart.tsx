@@ -1,3 +1,5 @@
+"use client";
+import { useState } from "react";
 import type { Row } from "@/lib/data";
 import { MIN_FUEL } from "@/lib/cover";
 import { usd } from "@/lib/fmt";
@@ -7,8 +9,9 @@ const XLO = 6, XHI = 11; // log10 of 24h spot volume: $1M .. $100B
 const XT = [6, 7, 8, 9, 10, 11];
 const xl = (e: number) => usd(10 ** e, 0).replace(".00", "");
 
-/** Each dot is one market: how thin it trades today (x) against its worst 24h fall in the last 90 days (y). Pure SVG, server-rendered. */
+/** Each dot is one market: how thin it trades today (x) against its worst 24h fall in the last 90 days (y). Pure SVG; hover, focus or tap a dot for its tooltip. */
 export default function HistoryChart({ rows }: { rows: Row[] }) {
+  const [tip, setTip] = useState<string | null>(null);
   const pts = rows.filter((r) => r.hist && r.vol24).map((r) => ({
     s: r.symbol, x: Math.log10(r.vol24!), y: -r.hist!.drop, fuel: Math.max(r.liq[10].dn.usd, r.liq[10].up.usd) >= MIN_FUEL, vol: r.vol24!,
   }));
@@ -36,12 +39,23 @@ export default function HistoryChart({ rows }: { rows: Row[] }) {
       <text x={L} y={11} className="sl">worst fall inside any 24h window, last 90 days</text>
       {pts.map((p) => (
         <g key={p.s}>
-          <circle cx={X(p.x)} cy={Y(p.y)} r={p.fuel ? 5.5 : 4} className={p.fuel ? "pf" : "pn"}>
+          <circle cx={X(p.x)} cy={Y(p.y)} r={p.fuel ? 5.5 : 4} className={p.fuel ? "pf" : "pn"} tabIndex={0} role="img" aria-label={`${p.s}: worst 24h fall ${p.y.toFixed(0)}%, 24h spot volume ${usd(p.vol)}`}
+            onMouseEnter={() => setTip(p.s)} onMouseLeave={() => setTip(null)} onFocus={() => setTip(p.s)} onBlur={() => setTip(null)} onClick={() => setTip(p.s)}>
             <title>{`${p.s}: worst 24h fall ${p.y.toFixed(0)}%, 24h spot volume ${usd(p.vol)}`}</title>
           </circle>
           {labelled.has(p.s) && <text x={X(p.x) + 8} y={Y(p.y) + 4} className="sn">{p.s}</text>}
         </g>
       ))}
+      {pts.filter((p) => p.s === tip).map((p) => {
+        const w = 190, x = Math.min(Math.max(X(p.x) - w / 2, 2), W - w - 2), y = Y(p.y) > 70 ? Y(p.y) - 56 : Y(p.y) + 14;
+        return (
+          <g key="tip" pointerEvents="none">
+            <rect x={x} y={y} width={w} height={44} rx={6} className="tipbox" />
+            <text x={x + 10} y={y + 18} className="sn">{p.s}: fell {p.y.toFixed(0)}% in 24h</text>
+            <text x={x + 10} y={y + 35} className="sl">spot volume {usd(p.vol)}</text>
+          </g>
+        );
+      })}
     </svg>
   );
 }

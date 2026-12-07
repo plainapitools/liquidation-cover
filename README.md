@@ -10,6 +10,12 @@ Data by [CoinGecko](https://www.coingecko.com/en/api). Shown on every view.
 ![Chart](shots/2-chart.png)
 ![History](shots/3-history.png)
 
+## Demo video
+
+Link TBD (to be added before submission).
+
+Repository: https://github.com/plainapitools/liquidation-cover
+
 ## What it finds (6 Dec 2026 snapshot)
 
 - Leverage on Solana perps is small next to spot. The worst case at a 10% move is SOL at 0.06% of a day's all-venue spot volume.

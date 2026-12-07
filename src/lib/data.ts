@@ -10,12 +10,11 @@ const PRO = !!process.env.COINGECKO_PRO_KEY;
 const KEY = process.env.COINGECKO_PRO_KEY || process.env.COINGECKO_DEMO_KEY || "";
 const CG = PRO ? "https://pro-api.coingecko.com/api/v3" : "https://api.coingecko.com/api/v3";
 export const hasKey = () => !!KEY;
-const REVALIDATE = 900;
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-async function getJson(url: string, headers: Record<string, string> = {}, revalidate = REVALIDATE): Promise<any> {
+async function getJson(url: string, headers: Record<string, string> = {}): Promise<any> {
   for (let i = 0; ; i++) {
-    const r = await fetch(url, { headers, next: { revalidate }, signal: AbortSignal.timeout(20000) });
+    const r = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.timeout(20000) });
     if ((r.status === 429 || r.status >= 500) && i < 4) { await sleep(1500 * 2 ** i); continue; }
     if (!r.ok) throw new Error(`${r.status} ${url.split("?")[0]}`);
     return r.json();
@@ -56,9 +55,21 @@ const filterPools =(pools: any[], mint: string) =>
     return ids.includes(mint) && other != null && QUOTES.has(other);
   });
 
-export async function build(): Promise<Report> {
+// Fresh-or-wait: no HTTP/ISR cache, so a cold view never shows data older than TTL. One shared build per warm instance.
+const TTL = 5 * 60_000;
+let memo: { at: number; p: Promise<Report> } | null = null;
+export function build(): Promise<Report> {
+  if (!memo || Date.now() - memo.at > TTL) {
+    const p = buildNow();
+    memo = { at: Date.now(), p };
+    p.catch(() => { if (memo?.p === p) memo = null; });
+  }
+  return memo.p;
+}
+
+async function buildNow(): Promise<Report> {
   if (!KEY) throw new Error("no CoinGecko key");
-  const [snap, prices] = await Promise.all([getJson(SNAPSHOT_URL, {}, 300), getJson(PAC, {}, 300)]);
+  const [snap, prices] = await Promise.all([getJson(SNAPSHOT_URL), getJson(PAC)]);
   const positions: (Pos & { account: string })[] = snap.positions;
   const marks: Record<string, { mark: number; oi: number }> = {};
   for (const m of prices.data) marks[m.symbol] = { mark: Number(m.mark), oi: Number(m.open_interest) * Number(m.mark) };
