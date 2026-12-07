@@ -14,10 +14,13 @@ Data by [CoinGecko](https://www.coingecko.com/en/api). Shown on every view.
 
 Link TBD (to be added before submission).
 
+Live app: https://liquidation-cover.vercel.app
+
 Repository: https://github.com/plainapitools/liquidation-cover
 
 ## What it finds (6 Dec 2026 snapshot)
 
+- Findings below are from the Dec 6-7 snapshots; the live page recomputes them every few minutes, so exact numbers move.
 - Leverage on Solana perps is small next to spot. The worst case at a 10% move is SOL at 0.06% of a day's all-venue spot volume.
 - On Solana alone it is larger but still modest: a 10% fall in ETH liquidates about $0.9M of Jupiter longs, 0.004% of ETH's daily spot volume but about 3% of what the Solana wETH pools trade in a day. Those pools are mostly concentrated liquidity (Orca, Meteora), so a plain constant-product depth estimate ($119K) is shown only as a floor. Jupiter Perps liquidations settle against the JLP pool, not those pools, so this is a stress gauge, not a mechanism.
 - 99% of the liquidation fuel sits in SOL, BTC and ETH; 48 of 52 markets have under $10K inside a 10% move. The thin markets are where the sharpest 90-day falls happened (WLFI fell 60% in one day), but they carry almost no leverage on these venues today.
